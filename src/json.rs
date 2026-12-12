@@ -32,6 +32,21 @@ use crate::{Deserialize, Error, Format, KeyIndex, Limits, Segment, Serialize, Va
 /// The default limit on nesting; see [`Limits`].
 pub const MAX_DEPTH: usize = 256;
 
+/// The names errors call [`JsonTokens`]' tokens by: their fields' names.
+mod token_name {
+	pub const MAP_OPEN: &str = "map_open";
+	pub const MAP_CLOSE: &str = "map_close";
+	pub const SEQ_OPEN: &str = "seq_open";
+	pub const SEQ_CLOSE: &str = "seq_close";
+	pub const COMMA: &str = "comma";
+	pub const COLON: &str = "colon";
+	pub const STRING_OPEN: &str = "string_open";
+	pub const STRING_CLOSE: &str = "string_close";
+	pub const NULL: &str = "null";
+	pub const BOOL_TRUE: &str = "bool_true";
+	pub const BOOL_FALSE: &str = "bool_false";
+}
+
 /// The spelling of every JSON token. Start from [`JsonTokens::STANDARD`] and change the ones you
 /// want with struct update syntax; [`Json::with_tokens`] checks the result.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,11 +86,11 @@ impl JsonTokens {
 	pub fn check(&self) -> Result<(), Error> {
 		let t = self;
 		// Each token with the name errors call it by, once.
-		let (map_open, map_close) = (("map_open", t.map_open), ("map_close", t.map_close));
-		let (seq_open, seq_close) = (("seq_open", t.seq_open), ("seq_close", t.seq_close));
-		let (comma, colon) = (("comma", t.comma), ("colon", t.colon));
-		let (string_open, string_close) = (("string_open", t.string_open), ("string_close", t.string_close));
-		let (null, bool_true, bool_false) = (("null", t.null), ("bool_true", t.bool_true), ("bool_false", t.bool_false));
+		let (map_open, map_close) = ((token_name::MAP_OPEN, t.map_open), (token_name::MAP_CLOSE, t.map_close));
+		let (seq_open, seq_close) = ((token_name::SEQ_OPEN, t.seq_open), (token_name::SEQ_CLOSE, t.seq_close));
+		let (comma, colon) = ((token_name::COMMA, t.comma), (token_name::COLON, t.colon));
+		let (string_open, string_close) = ((token_name::STRING_OPEN, t.string_open), (token_name::STRING_CLOSE, t.string_close));
+		let (null, bool_true, bool_false) = ((token_name::NULL, t.null), (token_name::BOOL_TRUE, t.bool_true), (token_name::BOOL_FALSE, t.bool_false));
 		let all = [map_open, map_close, seq_open, seq_close, comma, colon, string_open, string_close, null, bool_true, bool_false];
 		for (name, tok) in all {
 			check_text("JSON", name, tok)?;

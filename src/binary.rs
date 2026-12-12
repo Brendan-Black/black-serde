@@ -35,6 +35,21 @@ pub const MAX_DEPTH: usize = 256;
 /// counts fully would let a small input reserve gigabytes. Larger containers grow as read.
 const PREALLOCATE: usize = 1024;
 
+/// The names errors call [`BinaryTokens`]' tags by: their fields' names.
+mod tag_name {
+	pub const NULL: &str = "null";
+	pub const BOOL_FALSE: &str = "bool_false";
+	pub const BOOL_TRUE: &str = "bool_true";
+	pub const INT: &str = "int";
+	pub const UINT: &str = "uint";
+	pub const FLOAT: &str = "float";
+	pub const STRING: &str = "string";
+	pub const BYTES: &str = "bytes";
+	pub const SEQ: &str = "seq";
+	pub const MAP: &str = "map";
+	pub const TAGGED: &str = "tagged";
+}
+
 /// The magic bytes and the tag byte of each kind of value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BinaryTokens {
@@ -58,17 +73,17 @@ impl BinaryTokens {
 
 	fn tags(&self) -> [(&'static str, u8); 11] {
 		[
-			("null", self.null),
-			("bool_false", self.bool_false),
-			("bool_true", self.bool_true),
-			("int", self.int),
-			("uint", self.uint),
-			("float", self.float),
-			("string", self.string),
-			("bytes", self.bytes),
-			("seq", self.seq),
-			("map", self.map),
-			("tagged", self.tagged),
+			(tag_name::NULL, self.null),
+			(tag_name::BOOL_FALSE, self.bool_false),
+			(tag_name::BOOL_TRUE, self.bool_true),
+			(tag_name::INT, self.int),
+			(tag_name::UINT, self.uint),
+			(tag_name::FLOAT, self.float),
+			(tag_name::STRING, self.string),
+			(tag_name::BYTES, self.bytes),
+			(tag_name::SEQ, self.seq),
+			(tag_name::MAP, self.map),
+			(tag_name::TAGGED, self.tagged),
 		]
 	}
 

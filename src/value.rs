@@ -4,6 +4,10 @@ use std::hash::{Hash, Hasher};
 
 use crate::Error;
 
+/// The one-word kind names [`Value::kind`] gives for error messages.
+const NULL_KIND: &str = "null";
+const BYTES_KIND: &str = "bytes";
+
 /// A value in the black-serde data model.
 ///
 /// Types turn themselves into a `Value` ([`Serialize`](crate::Serialize)) and back
@@ -103,12 +107,12 @@ impl Value {
 	/// The name of this value's kind, for error messages.
 	pub fn kind(&self) -> &'static str {
 		match self.untagged() {
-			Value::Null => "null",
+			Value::Null => NULL_KIND,
 			Value::Bool(_) => "a boolean",
 			Value::Int(_) | Value::UInt(_) => "an integer",
 			Value::Float(_) => "a float",
 			Value::String(_) => "a string",
-			Value::Bytes(_) => "bytes",
+			Value::Bytes(_) => BYTES_KIND,
 			Value::Seq(_) => "a sequence",
 			Value::Map(_) => "a map",
 			Value::Tagged(..) => unreachable!("untagged"),

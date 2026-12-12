@@ -67,11 +67,41 @@ pub const MAX_DEPTH: usize = 256;
 pub const CORE_TAG_PREFIX: &str = "tag:yaml.org,2002:";
 /// The plain scalar for null, as read and as written.
 const NULL: &str = "null";
+/// The plain scalars for the booleans, as written; read in any of their three spellings.
+const TRUE: &str = "true";
+const FALSE: &str = "false";
 /// The plain scalar for not-a-number, as written; read in any of its three spellings.
 const NAN: &str = ".nan";
+/// The plain scalars for the infinities, as written; read in any of their spellings.
+const INF: &str = ".inf";
+const NEG_INF: &str = "-.inf";
 /// The anchor-name hints for a sequence's items, and for a map's values whose key isn't a string.
 const ITEM_HINT: &str = "item";
 const VALUE_HINT: &str = "value";
+/// The name errors call the value indicator by: its field's name in [`YamlTokens`].
+const VALUE_INDICATOR: &str = "value";
+
+/// The standard tags' names, after [`CORE_TAG_PREFIX`] (or `!!`).
+mod core_tag {
+	pub const STR: &str = "str";
+	pub const NULL: &str = "null";
+	pub const BOOL: &str = "bool";
+	pub const INT: &str = "int";
+	pub const FLOAT: &str = "float";
+	pub const BINARY: &str = "binary";
+	pub const MERGE: &str = "merge";
+	pub const TIMESTAMP: &str = "timestamp";
+	pub const SEQ: &str = "seq";
+	pub const MAP: &str = "map";
+	pub const SET: &str = "set";
+	pub const OMAP: &str = "omap";
+	pub const PAIRS: &str = "pairs";
+}
+
+/// What errors call a collection: a sequence or a mapping.
+fn collection_kind(is_seq: bool) -> &'static str {
+	if is_seq { "sequence" } else { "mapping" }
+}
 
 // ---------- tokens ----------
 
@@ -158,7 +188,7 @@ impl YamlTokens {
 
 	/// Indicators that need a space after them.
 	fn spaced(&self) -> [(&'static str, &'static str); 3] {
-		[("seq_entry", self.seq_entry), ("key", self.key), ("value", self.value)]
+		[("seq_entry", self.seq_entry), ("key", self.key), (VALUE_INDICATOR, self.value)]
 	}
 
 	/// The document markers.
@@ -422,16 +452,25 @@ fn tag_problem(tag: &str, content: &Value) -> Option<String> {
 	let applied = || Some(format!("the standard tag !!{core}, which readers apply rather than keep"));
 	let wrong = || Some(format!("the standard tag !!{core} on {}", content.kind()));
 	match core {
-		"str" | "null" | "bool" | "int" | "float" | "binary" | "merge" | "seq" | "map" | "omap" => applied(),
-		"set" => match content {
+		core_tag::STR
+		| core_tag::NULL
+		| core_tag::BOOL
+		| core_tag::INT
+		| core_tag::FLOAT
+		| core_tag::BINARY
+		| core_tag::MERGE
+		| core_tag::SEQ
+		| core_tag::MAP
+		| core_tag::OMAP => applied(),
+		core_tag::SET => match content {
 			Value::Map(pairs) if pairs.iter().all(|(_, v)| v.is_null()) => None,
 			_ => Some("a !!set that isn't a mapping with null values".into()),
 		},
-		"pairs" => match content {
+		core_tag::PAIRS => match content {
 			Value::Seq(items) if items.iter().all(|i| i.as_map().is_some_and(|m| m.len() == 1) && i.tag().is_none()) => None,
 			_ => Some("a !!pairs that isn't a sequence of single-pair mappings".into()),
 		},
-		"timestamp" if collection => wrong(),
+		core_tag::TIMESTAMP if collection => wrong(),
 		_ if collection || matches!(content, Value::String(_)) => None,
 		// Readers keep other standard tags on scalars, but around the text as a string.
 		_ => wrong(),
@@ -469,10 +508,10 @@ pub fn parse_all(text: &str) -> Result<Vec<Value>, Error> {
 pub(crate) fn resolve_plain(s: &str) -> Value {
 	match s {
 		"" | "~" | NULL | "Null" | "NULL" => return Value::Null,
-		"true" | "True" | "TRUE" => return Value::Bool(true),
-		"false" | "False" | "FALSE" => return Value::Bool(false),
-		".inf" | ".Inf" | ".INF" | "+.inf" | "+.Inf" | "+.INF" => return Value::Float(f64::INFINITY),
-		"-.inf" | "-.Inf" | "-.INF" => return Value::Float(f64::NEG_INFINITY),
+		TRUE | "True" | "TRUE" => return Value::Bool(true),
+		FALSE | "False" | "FALSE" => return Value::Bool(false),
+		INF | ".Inf" | ".INF" | "+.inf" | "+.Inf" | "+.INF" => return Value::Float(f64::INFINITY),
+		NEG_INF | "-.Inf" | "-.INF" => return Value::Float(f64::NEG_INFINITY),
 		NAN | ".NaN" | ".NAN" => return Value::Float(f64::NAN),
 		_ => {}
 	}
@@ -1007,7 +1046,7 @@ impl<'a> Writer<'a> {
 		}
 		match v.untagged() {
 			Value::Null => self.out.push_str(NULL),
-			Value::Bool(b) => self.out.push_str(if *b { "true" } else { "false" }),
+			Value::Bool(b) => self.out.push_str(if *b { TRUE } else { FALSE }),
 			Value::Int(i) => {
 				self.out.push_str(&format!("{i}"));
 			}
@@ -1015,7 +1054,7 @@ impl<'a> Writer<'a> {
 				self.out.push_str(&format!("{u}"));
 			}
 			Value::Float(f) if f.is_nan() => self.out.push_str(NAN),
-			Value::Float(f) if f.is_infinite() => self.out.push_str(if *f > 0.0 { ".inf" } else { "-.inf" }),
+			Value::Float(f) if f.is_infinite() => self.out.push_str(if *f > 0.0 { INF } else { NEG_INF }),
 			Value::Float(f) => {
 				self.out.push_str(&format!("{f:?}"));
 			}
@@ -3154,32 +3193,32 @@ impl<'a> Composer<'a> {
 		let invalid = |what: &str| error_at(m, format!("{text:?} is not a valid {what}"));
 		if let Some(core) = tag.strip_prefix(CORE_TAG_PREFIX) {
 			return match core {
-				"str" => Ok(Value::String(text)),
-				"null" => match resolve_plain(&text) {
+				core_tag::STR => Ok(Value::String(text)),
+				core_tag::NULL => match resolve_plain(&text) {
 					Value::Null => Ok(Value::Null),
 					_ => Err(invalid("!!null")),
 				},
-				"bool" => match resolve_plain(&text) {
+				core_tag::BOOL => match resolve_plain(&text) {
 					b @ Value::Bool(_) => Ok(b),
 					_ => Err(invalid("!!bool")),
 				},
-				"int" => match resolve_plain(&text) {
+				core_tag::INT => match resolve_plain(&text) {
 					i @ (Value::Int(_) | Value::UInt(_)) => Ok(i),
 					_ => Err(invalid("!!int")),
 				},
-				"float" => match resolve_plain(&text) {
+				core_tag::FLOAT => match resolve_plain(&text) {
 					Value::Int(i) => Ok(Value::Float(i as f64)),
 					Value::UInt(u) => Ok(Value::Float(u as f64)),
 					f @ Value::Float(_) => Ok(f),
 					_ => Err(invalid("!!float")),
 				},
-				"binary" => base64_decode(&text).map(Value::Bytes).ok_or_else(|| invalid("!!binary (base64) value")),
-				"merge" if text == "<<" => {
+				core_tag::BINARY => base64_decode(&text).map(Value::Bytes).ok_or_else(|| invalid("!!binary (base64) value")),
+				core_tag::MERGE if text == "<<" => {
 					self.last_merge = true;
 					Ok(Value::String(text))
 				}
-				"merge" => Err(invalid("!!merge key")),
-				"seq" | "map" | "set" | "omap" | "pairs" => Err(error_at(m, format!("!!{core} can't be applied to a scalar"))),
+				core_tag::MERGE => Err(invalid("!!merge key")),
+				core_tag::SEQ | core_tag::MAP | core_tag::SET | core_tag::OMAP | core_tag::PAIRS => Err(error_at(m, format!("!!{core} can't be applied to a scalar"))),
 				_ => Ok(Value::tagged(tag, Value::String(text))),
 			};
 		}
@@ -3194,35 +3233,45 @@ impl<'a> Composer<'a> {
 		if tag == "!" {
 			return Ok(v);
 		}
-		let kind = if matches!(v, Value::Seq(_)) { "sequence" } else { "mapping" };
+		let kind = collection_kind(matches!(v, Value::Seq(_)));
 		let Some(core) = tag.strip_prefix(CORE_TAG_PREFIX) else {
 			return Ok(Value::tagged(tag, v));
 		};
 		let is_seq = matches!(v, Value::Seq(_));
 		match core {
-			"seq" if is_seq => Ok(v),
-			"map" if !is_seq => Ok(v),
-			"set" if !is_seq => {
+			core_tag::SEQ if is_seq => Ok(v),
+			core_tag::MAP if !is_seq => Ok(v),
+			core_tag::SET if !is_seq => {
 				if v.as_map().expect("a mapping").iter().all(|(_, x)| x.is_null()) {
 					Ok(Value::tagged(tag, v))
 				} else {
 					Err(error_at(m, "!!set entries can't have values"))
 				}
 			}
-			"omap" if is_seq => {
+			core_tag::OMAP if is_seq => {
 				let mut entries = MapEntries::default();
 				for item in single_pairs(v.into_seq().expect("a sequence"), "!!omap", m)? {
 					entries.add(item.0, item.1, false, m)?;
 				}
 				Ok(entries.finish())
 			}
-			"pairs" if is_seq => {
+			core_tag::PAIRS if is_seq => {
 				let pairs = single_pairs(v.into_seq().expect("a sequence"), "!!pairs", m)?;
 				Ok(Value::tagged(tag, Value::Seq(pairs.into_iter().map(|p| Value::Map(vec![p])).collect())))
 			}
-			"str" | "null" | "bool" | "int" | "float" | "binary" | "merge" | "timestamp" | "seq" | "map" | "set" | "omap" | "pairs" => {
-				Err(error_at(m, format!("!!{core} can't be applied to a {kind}")))
-			}
+			core_tag::STR
+			| core_tag::NULL
+			| core_tag::BOOL
+			| core_tag::INT
+			| core_tag::FLOAT
+			| core_tag::BINARY
+			| core_tag::MERGE
+			| core_tag::TIMESTAMP
+			| core_tag::SEQ
+			| core_tag::MAP
+			| core_tag::SET
+			| core_tag::OMAP
+			| core_tag::PAIRS => Err(error_at(m, format!("!!{core} can't be applied to a {kind}"))),
 			_ => Ok(Value::tagged(tag, v)),
 		}
 	}
@@ -3318,13 +3367,12 @@ impl<'a> Composer<'a> {
 	fn fail(&self, m: Mark, f: Fail) -> Error {
 		let t = &self.tokens;
 		let close = |seq: bool| if seq { t.flow_seq_close } else { t.flow_map_close };
-		let kind = |seq: bool| if seq { "sequence" } else { "mapping" };
 		let msg = match f {
 			Fail::TooDeep => {
 				let e = self.limits.depth_error();
 				return e.at_line(m.line + 1, m.col + 1);
 			}
-			Fail::Unterminated { seq } => format!("unterminated flow {} (missing '{}')", kind(seq), close(seq)),
+			Fail::Unterminated { seq } => format!("unterminated flow {} (missing '{}')", collection_kind(seq), close(seq)),
 			Fail::Separator { seq } => format!("expected '{}' or '{}'", t.flow_entry, close(seq)),
 			Fail::EmptyEntry { seq } => {
 				format!("expected a {} before '{}'", if seq { "value" } else { "key" }, t.flow_entry)
