@@ -26,7 +26,7 @@
 
 use std::fmt;
 
-use crate::tokens::{check_no_self_overlap, check_prefix_free, check_start, check_text};
+use crate::tokens::{BOOL_FALSE_FIELD, BOOL_TRUE_FIELD, NULL_FIELD, check_no_self_overlap, check_prefix_free, check_start, check_text};
 use crate::{Deserialize, Error, Format, KeyIndex, Limits, Segment, Serialize, Value};
 
 /// The default limit on nesting; see [`Limits`].
@@ -42,9 +42,6 @@ mod token_name {
 	pub const COLON: &str = "colon";
 	pub const STRING_OPEN: &str = "string_open";
 	pub const STRING_CLOSE: &str = "string_close";
-	pub const NULL: &str = "null";
-	pub const BOOL_TRUE: &str = "bool_true";
-	pub const BOOL_FALSE: &str = "bool_false";
 }
 
 /// The spelling of every JSON token. Start from [`JsonTokens::STANDARD`] and change the ones you
@@ -90,7 +87,7 @@ impl JsonTokens {
 		let (seq_open, seq_close) = ((token_name::SEQ_OPEN, t.seq_open), (token_name::SEQ_CLOSE, t.seq_close));
 		let (comma, colon) = ((token_name::COMMA, t.comma), (token_name::COLON, t.colon));
 		let (string_open, string_close) = ((token_name::STRING_OPEN, t.string_open), (token_name::STRING_CLOSE, t.string_close));
-		let (null, bool_true, bool_false) = ((token_name::NULL, t.null), (token_name::BOOL_TRUE, t.bool_true), (token_name::BOOL_FALSE, t.bool_false));
+		let (null, bool_true, bool_false) = ((NULL_FIELD, t.null), (BOOL_TRUE_FIELD, t.bool_true), (BOOL_FALSE_FIELD, t.bool_false));
 		let all = [map_open, map_close, seq_open, seq_close, comma, colon, string_open, string_close, null, bool_true, bool_false];
 		for (name, tok) in all {
 			check_text("JSON", name, tok)?;

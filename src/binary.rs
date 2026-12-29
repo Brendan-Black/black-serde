@@ -37,17 +37,16 @@ const PREALLOCATE: usize = 1024;
 
 /// The names errors call [`BinaryTokens`]' tags by: their fields' names.
 mod tag_name {
-	pub const NULL: &str = "null";
-	pub const BOOL_FALSE: &str = "bool_false";
-	pub const BOOL_TRUE: &str = "bool_true";
-	pub const INT: &str = "int";
-	pub const UINT: &str = "uint";
-	pub const FLOAT: &str = "float";
-	pub const STRING: &str = "string";
-	pub const BYTES: &str = "bytes";
-	pub const SEQ: &str = "seq";
-	pub const MAP: &str = "map";
-	pub const TAGGED: &str = "tagged";
+	pub(crate) use crate::tokens::{BOOL_FALSE_FIELD, BOOL_TRUE_FIELD, NULL_FIELD};
+
+	pub const INT_FIELD: &str = "int";
+	pub const UINT_FIELD: &str = "uint";
+	pub const FLOAT_FIELD: &str = "float";
+	pub const STRING_FIELD: &str = "string";
+	pub const BYTES_FIELD: &str = "bytes";
+	pub const SEQ_FIELD: &str = "seq";
+	pub const MAP_FIELD: &str = "map";
+	pub const TAGGED_FIELD: &str = "tagged";
 }
 
 /// The magic bytes and the tag byte of each kind of value.
@@ -73,17 +72,17 @@ impl BinaryTokens {
 
 	fn tags(&self) -> [(&'static str, u8); 11] {
 		[
-			(tag_name::NULL, self.null),
-			(tag_name::BOOL_FALSE, self.bool_false),
-			(tag_name::BOOL_TRUE, self.bool_true),
-			(tag_name::INT, self.int),
-			(tag_name::UINT, self.uint),
-			(tag_name::FLOAT, self.float),
-			(tag_name::STRING, self.string),
-			(tag_name::BYTES, self.bytes),
-			(tag_name::SEQ, self.seq),
-			(tag_name::MAP, self.map),
-			(tag_name::TAGGED, self.tagged),
+			(tag_name::NULL_FIELD, self.null),
+			(tag_name::BOOL_FALSE_FIELD, self.bool_false),
+			(tag_name::BOOL_TRUE_FIELD, self.bool_true),
+			(tag_name::INT_FIELD, self.int),
+			(tag_name::UINT_FIELD, self.uint),
+			(tag_name::FLOAT_FIELD, self.float),
+			(tag_name::STRING_FIELD, self.string),
+			(tag_name::BYTES_FIELD, self.bytes),
+			(tag_name::SEQ_FIELD, self.seq),
+			(tag_name::MAP_FIELD, self.map),
+			(tag_name::TAGGED_FIELD, self.tagged),
 		]
 	}
 

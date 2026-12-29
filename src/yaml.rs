@@ -66,7 +66,7 @@ pub const MAX_DEPTH: usize = 256;
 /// The prefix of the standard tags, which `!!` abbreviates.
 pub const CORE_TAG_PREFIX: &str = "tag:yaml.org,2002:";
 /// The plain scalar for null, as read and as written.
-const NULL: &str = "null";
+const NULL_SCALAR: &str = "null";
 /// The plain scalars for the booleans, as written; read in any of their three spellings.
 const TRUE: &str = "true";
 const FALSE: &str = "false";
@@ -507,7 +507,7 @@ pub fn parse_all(text: &str) -> Result<Vec<Value>, Error> {
 /// Resolve an untagged plain scalar with the core schema.
 pub(crate) fn resolve_plain(s: &str) -> Value {
 	match s {
-		"" | "~" | NULL | "Null" | "NULL" => return Value::Null,
+		"" | "~" | NULL_SCALAR | "Null" | "NULL" => return Value::Null,
 		TRUE | "True" | "TRUE" => return Value::Bool(true),
 		FALSE | "False" | "FALSE" => return Value::Bool(false),
 		INF | ".Inf" | ".INF" | "+.inf" | "+.Inf" | "+.INF" => return Value::Float(f64::INFINITY),
@@ -1045,7 +1045,7 @@ impl<'a> Writer<'a> {
 			self.out.push(' ');
 		}
 		match v.untagged() {
-			Value::Null => self.out.push_str(NULL),
+			Value::Null => self.out.push_str(NULL_SCALAR),
 			Value::Bool(b) => self.out.push_str(if *b { TRUE } else { FALSE }),
 			Value::Int(i) => {
 				self.out.push_str(&format!("{i}"));

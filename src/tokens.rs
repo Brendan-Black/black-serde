@@ -2,6 +2,12 @@
 
 use crate::Error;
 
+/// The names errors call the null and boolean tokens by: their fields' names, which
+/// [`BinaryTokens`](crate::binary::BinaryTokens) and [`JsonTokens`](crate::json::JsonTokens) share.
+pub(crate) const NULL_FIELD: &str = "null";
+pub(crate) const BOOL_TRUE_FIELD: &str = "bool_true";
+pub(crate) const BOOL_FALSE_FIELD: &str = "bool_false";
+
 /// A text token must be non-empty and free of whitespace and control characters, since
 /// whitespace separates tokens.
 pub(crate) fn check_text(format: &str, name: &str, token: &str) -> Result<(), Error> {

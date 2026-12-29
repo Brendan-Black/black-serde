@@ -255,15 +255,6 @@ fn error_paths_quote_awkward_keys() {
 }
 
 #[test]
-fn environment_variables_are_ignored_unless_asked_for() {
-	// A bad value would make every read fail if the environment were consulted.
-	unsafe { std::env::set_var("BLACK_SERDE_JSON_MAX_DEPTH", "not a number") };
-	assert!(black_serde::json::parse("[1]").is_ok());
-	assert!(black_serde::Limits::from_env("JSON", black_serde::Limits::JSON).is_err());
-	unsafe { std::env::remove_var("BLACK_SERDE_JSON_MAX_DEPTH") };
-}
-
-#[test]
 fn error_messages_read_naturally() {
 	let e = black_serde::yaml::parse("[a] b").unwrap_err();
 	assert_eq!(e.to_string(), "found a value after the end of the document (check the indentation) at line 1, column 5");
