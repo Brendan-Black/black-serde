@@ -409,6 +409,17 @@ both: &anchor !!str 7
 }
 
 #[test]
+fn binary_without_padding_and_with_stray_bits() {
+	// `Zm9v YmE` lacks its padding; the last digit of `Zh==` has bits that no byte uses.
+	for (doc, bytes) in [("!!binary Zm9", &b"fo"[..]), ("!!binary Zm9v YmE", b"fooba"), ("!!binary Zh==", b"f")] {
+		assert_eq!(parse(doc).unwrap(), Value::Bytes(bytes.to_vec()), "{doc}");
+	}
+	for doc in ["!!binary Z", "!!binary Zg="] {
+		assert!(parse(doc).unwrap_err().message().contains("base64"), "{doc}");
+	}
+}
+
+#[test]
 fn empty_documents() {
 	assert_eq!(parse("").unwrap(), Value::Null);
 	assert_eq!(parse("# only a comment\n").unwrap(), Value::Null);
@@ -467,18 +478,6 @@ fn depth_limit() {
 	let small = Yaml::new().with_limits(Limits { max_input_bytes: 5, ..Limits::YAML });
 	assert!(small.read("a: 10").is_ok());
 	assert_eq!(small.read("a: 100").unwrap_err().limit(), Some(crate::Limit::InputSize));
-}
-
-#[test]
-fn base64() {
-	for data in [&b""[..], b"f", b"fo", b"foo", b"foob", b"fooba", b"foobar", &[0, 255, 128, 7]] {
-		assert_eq!(base64_decode(&base64_encode(data)).as_deref(), Some(data));
-	}
-	assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
-	assert_eq!(base64_decode("Zm9v\n YmE="), Some(b"fooba".to_vec()));
-	assert_eq!(base64_decode("Zm9"), Some(b"fo".to_vec()));
-	assert_eq!(base64_decode("Z"), None);
-	assert_eq!(base64_decode("Zm9v!"), None);
 }
 
 // ---------- swapped tokens ----------

@@ -53,6 +53,7 @@
 //! Every indicator comes from [`YamlTokens`] and can be swapped; the reader and writer both use
 //! the set. YAML has a single tag per node, so a value tagged twice keeps only the outer tag.
 
+use black_base64::{Decoding, Padding, StrayBits, Whitespace};
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
@@ -575,47 +576,8 @@ fn is_float_syntax(s: &str) -> bool {
 
 // ---------- base64, for !!binary ----------
 
-const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-fn base64_encode(data: &[u8]) -> String {
-	let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
-	for chunk in data.chunks(3) {
-		let n = chunk.iter().enumerate().fold(0u32, |n, (i, &b)| n | (b as u32) << (16 - 8 * i));
-		for i in 0..4 {
-			if i <= chunk.len() {
-				out.push(B64[(n >> (18 - 6 * i) & 63) as usize] as char);
-			} else {
-				out.push('=');
-			}
-		}
-	}
-	out
-}
-
-/// Decode base64, ignoring whitespace and line breaks (block scalars wrap it).
-fn base64_decode(text: &str) -> Option<Vec<u8>> {
-	let digits: Vec<u8> = text.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
-	let body = digits.strip_suffix(b"==").or_else(|| digits.strip_suffix(b"=")).unwrap_or(&digits);
-	if body.len() == digits.len() && digits.len() % 4 == 1 {
-		return None;
-	}
-	if digits.len() != body.len() && !digits.len().is_multiple_of(4) {
-		return None;
-	}
-	let mut out = Vec::with_capacity(body.len() * 3 / 4);
-	let (mut acc, mut bits) = (0u32, 0);
-	for &b in body {
-		let v = B64.iter().position(|&c| c == b)? as u32;
-		acc = acc << 6 | v;
-		bits += 6;
-		if bits >= 8 {
-			bits -= 8;
-			out.push((acc >> bits) as u8);
-			acc &= (1 << bits) - 1;
-		}
-	}
-	Some(out)
-}
+/// How `!!binary` is read: block scalars wrap it in whitespace, and the padding may be left out.
+const BINARY_DECODING: Decoding = Decoding { whitespace: Whitespace::Skip, padding: Padding::Optional, stray_bits: StrayBits::Ignore };
 
 // ---------- writing ----------
 
@@ -1060,7 +1022,7 @@ impl<'a> Writer<'a> {
 			}
 			Value::String(s) => self.string(s),
 			Value::Bytes(b) => {
-				let text = base64_encode(b);
+				let text = String::from_utf8(black_base64::encode(b)).expect("base64 digits are ASCII, so they are UTF-8");
 				if !text.is_empty() && plain_text_ok(&text, &t) {
 					self.out.push_str(&text);
 				} else {
@@ -3212,7 +3174,7 @@ impl<'a> Composer<'a> {
 					f @ Value::Float(_) => Ok(f),
 					_ => Err(invalid("!!float")),
 				},
-				core_tag::BINARY => base64_decode(&text).map(Value::Bytes).ok_or_else(|| invalid("!!binary (base64) value")),
+				core_tag::BINARY => black_base64::decode(text.as_bytes(), BINARY_DECODING).map(Value::Bytes).ok_or_else(|| invalid("!!binary (base64) value")),
 				core_tag::MERGE if text == "<<" => {
 					self.last_merge = true;
 					Ok(Value::String(text))

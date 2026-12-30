@@ -2,7 +2,7 @@
 name = "black-serde"
 version = "0.1.0"
 edition = "2024"
-description = "A small serialization framework with no dependencies"
+description = "A small serialization framework with no third-party dependencies"
 license = "MIT"
 repository = "https://github.com/Brendan-Black/black-serde"
 
@@ -10,6 +10,7 @@ repository = "https://github.com/Brendan-Black/black-serde"
 version = "0.7.0"
 
 [dependencies]
+black-base64 = { git = "https://github.com/Brendan-Black/black-base64", tag = "v0.1.0" }
 
 # black-rust: compiler and Clippy lints. Owned by cargo black; edit it in black-rust, not here.
 # Everything else is rustc's and Clippy's defaults, which `cargo black check` runs with -D warnings.

@@ -1,6 +1,6 @@
 # black-serde
 
-A small serialization framework with **no dependencies**. It has three separate layers:
+A small serialization framework with **no third-party dependencies**. It has three separate layers:
 
 - **`Value`**: a format-neutral data model: null, bool, int, uint, float, string, bytes,
   sequence, map (ordered, with keys of any type), and tagged values (`!point {x: 1}`).

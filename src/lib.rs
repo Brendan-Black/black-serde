@@ -1,4 +1,4 @@
-//! A small, dependency-free serialization framework.
+//! A small serialization framework with no third-party dependencies.
 //!
 //! Three pieces, kept apart so each can change without the others:
 //!
